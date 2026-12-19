@@ -11,6 +11,10 @@ on:
         type: choice
         options: [DEBUG, RELEASE]
         default: DEBUG
+      firmware_url:
+        description: "Public HTTPS URL of a Binaries/uke zip (pre-extracted uke firmware bundle)"
+        type: string
+        default: ""
       dtb_url:
         description: "Public HTTPS URL of uke.dtb (takes precedence over the artifact source)"
         type: string
@@ -82,10 +86,12 @@ jobs:
       #      INFs compile nothing, so this proves the FD build pipeline
       #      end-to-end -- it is NOT a boot candidate (muyu is Windows-boot X).
       - name: Provision Binaries/uke (pre-extracted uke firmware bundle)
+        env:
+          FIRMWARE_URL: ${{ inputs.firmware_url }}
         run: |
           set -euo pipefail
           mkdir -p uefi/Binaries/uke
-          curl -fsSL -X POST --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/binaries-uke.zip" "https://temp.sh/EFGfX/binaries-uke.zip"
+          curl -fsSL -X POST --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/binaries-uke.zip" "${FIRMWARE_URL:-https://temp.sh/bZuae/binaries-uke-v2.zip}"
           unzip -q "$RUNNER_TEMP/binaries-uke.zip" -d uefi/
           n_inf=$(find uefi/Binaries/uke -name '*.inf' | wc -l)
           echo "Binaries/uke provisioned: $n_inf INF files (source=temp.sh pre-extracted uke firmware)"
