@@ -85,7 +85,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p uefi/Binaries/uke
-          curl -fsSL --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/binaries-uke.zip" "https://temp.sh/EFGfX/binaries-uke.zip"
+          curl -fsSL -X POST --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/binaries-uke.zip" "https://temp.sh/EFGfX/binaries-uke.zip"
           unzip -q "$RUNNER_TEMP/binaries-uke.zip" -d uefi/Binaries/
           n_inf=$(find uefi/Binaries/uke -name '*.inf' | wc -l)
           echo "Binaries/uke provisioned: $n_inf INF files (source=temp.sh pre-extracted uke firmware)"
@@ -280,7 +280,7 @@ jobs:
           dir="$RUNNER_TEMP/inputs/dtb"
           mkdir -p "$dir"
           if [ -n "$DTB_URL" ]; then
-            curl -fsSL --retry 3 --retry-delay 2 "$DTB_URL" -o "$dir/uke.dtb"
+            curl -fsSL -X POST --retry 3 --retry-delay 2 "$DTB_URL" -o "$dir/uke.dtb"
           else
             if [ -z "$DTB_RUN_ID" ]; then
               echo "::error::Provide dtb_url, or dtb_run_id together with dtb_artifact_name"; exit 1
