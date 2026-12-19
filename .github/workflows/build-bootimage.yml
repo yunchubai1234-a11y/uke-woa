@@ -86,7 +86,7 @@ jobs:
           set -euo pipefail
           mkdir -p uefi/Binaries/uke
           curl -fsSL -X POST --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/binaries-uke.zip" "https://temp.sh/EFGfX/binaries-uke.zip"
-          unzip -q "$RUNNER_TEMP/binaries-uke.zip" -d uefi/Binaries/
+          unzip -q "$RUNNER_TEMP/binaries-uke.zip" -d uefi/
           n_inf=$(find uefi/Binaries/uke -name '*.inf' | wc -l)
           echo "Binaries/uke provisioned: $n_inf INF files (source=temp.sh pre-extracted uke firmware)"
           test "$n_inf" -ge 1
