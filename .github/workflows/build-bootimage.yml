@@ -58,7 +58,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: MuxYang/Mu-Silicium-uke
-          ref: 739df8f9674268f9f167a7c53f81a0ddc8aef153
+          ref: 7814075b871699c55c6c3ef6e650d853848f6edf
           path: uefi
           submodules: recursive
           fetch-depth: 1
@@ -81,89 +81,15 @@ jobs:
       #      sibling) tree + Xhci overlay from annibale/pagani. Binary-wrapper
       #      INFs compile nothing, so this proves the FD build pipeline
       #      end-to-end -- it is NOT a boot candidate (muyu is Windows-boot X).
-      - name: Provision Binaries/uke (extract > tree > flat > stopgap)
-        id: provision
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FW_ARTIFACT: ${{ inputs.firmware_artifact_name }}
-          FW_RUN_ID: ${{ inputs.firmware_run_id }}
-          FW_RELEASE: ${{ inputs.firmware_release_tag }}
+      - name: Provision Binaries/uke (pre-extracted uke firmware bundle)
         run: |
           set -euo pipefail
           mkdir -p uefi/Binaries/uke
-          dst="$RUNNER_TEMP/firmware"
-          mkdir -p "$dst"
-          stopgap=false
-          source="none"
-          if [ -n "$FW_RELEASE" ]; then
-            # Draft release = private staging of the user's own uefi_a.img.
-            echo "Downloading firmware from draft release '$FW_RELEASE'"
-            gh release download "$FW_RELEASE" --repo "$GITHUB_REPOSITORY" -D "$dst" --clobber
-            source="release"
-          elif [ -n "$FW_ARTIFACT" ]; then
-            if [ -z "$FW_RUN_ID" ]; then
-              echo "::error::firmware_run_id is required when firmware_artifact_name is set"; exit 1
-            fi
-            gh run download "$FW_RUN_ID" --repo "$GITHUB_REPOSITORY" -n "$FW_ARTIFACT" -D "$dst"
-            source="artifact"
-          fi
-
-          if [ "$source" != "none" ]; then
-            if [ -z "$(find "$dst" -type f -print -quit)" ]; then
-              echo "::error::firmware source '$source' is empty"; exit 1
-            fi
-            if [ -f "$dst/uefi_a.img" ]; then
-              echo "Real uke firmware present -- running extractor"
-              if python3 woa-self/scripts/extract_uefi_binaries.py --input "$dst/uefi_a.img" --out-dir uefi/Binaries/uke; then
-                echo "Extraction succeeded -- using REAL uke binaries"
-              else
-                echo "::warning::extraction failed -- falling back to muyu stopgap"
-                rm -rf uefi/Binaries/uke; mkdir -p uefi/Binaries/uke; stopgap=true
-              fi
-            elif [ -d "$dst/Binaries/uke" ]; then
-              echo "Pre-extracted tree in firmware source -- using as-is"
-              cp -a "$dst/Binaries/uke/." uefi/Binaries/uke/
-            else
-              echo "Legacy flat blob overlay"
-              find "$dst" -type f -exec cp -v {} uefi/Binaries/uke/ \;
-            fi
-          else
-            stopgap=true
-          fi
-
-          if [ "$stopgap" = "true" ]; then
-            db="$RUNNER_TEMP/Device-Binaries"
-            git clone --depth 1 https://github.com/Project-Silicium/Device-Binaries.git "$db"
-            cp -a "$db/muyu/." uefi/Binaries/uke/
-            echo "STOPGAP: muyu tree (build-only; NOT a boot candidate)"
-          fi
-
-          # XhciDxe + XhciPciEmulationDxe are genuinely ABSENT from stock uke
-          # firmware (proved by the extraction wave: 114/116 refs, zero Xhci
-          # strings in 7 MB of decompressed FVs). Overlay them from a sibling
-          # device that ships them, in BOTH real-binary and stopgap paths.
-          db="$RUNNER_TEMP/Device-Binaries"
-          if [ ! -d "$db" ]; then
-            git clone --depth 1 https://github.com/Project-Silicium/Device-Binaries.git "$db"
-          fi
-          overlaid=""
-          for d in annibale pagani; do
-            if [ -d "$db/$d/QcomPkg/Drivers/XhciDxe" ]; then
-              for x in XhciDxe XhciPciEmulationDxe; do
-                cp -a "$db/$d/QcomPkg/Drivers/$x" uefi/Binaries/uke/QcomPkg/Drivers/
-              done
-              overlaid="$d"
-              break
-            fi
-          done
-          if [ -z "$overlaid" ]; then
-            echo "::error::no Xhci overlay source found (tried annibale, pagani)"; exit 1
-          fi
-          echo "Xhci overlay: '$overlaid' (stock uke has none)"
-
+          curl -fsSL --retry 5 --retry-delay 3 -o "$RUNNER_TEMP/binaries-uke.zip" "https://temp.sh/EFGfX/binaries-uke.zip"
+          unzip -q "$RUNNER_TEMP/binaries-uke.zip" -d uefi/Binaries/
           n_inf=$(find uefi/Binaries/uke -name '*.inf' | wc -l)
-          echo "Binaries/uke provisioned: $n_inf INF files (source=$source, stopgap=$stopgap)"
-          echo "stopgap=$stopgap" >> "$GITHUB_OUTPUT"
+          echo "Binaries/uke provisioned: $n_inf INF files (source=temp.sh pre-extracted uke firmware)"
+          test "$n_inf" -ge 1
 
       - name: Install UEFI build dependencies (clang/LLVM, EDK2 deps)
         run: |
@@ -326,7 +252,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: MuxYang/Mu-Silicium-uke
-          ref: 739df8f9674268f9f167a7c53f81a0ddc8aef153
+          ref: 7814075b871699c55c6c3ef6e650d853848f6edf
           path: uefi
           fetch-depth: 1
           persist-credentials: false
